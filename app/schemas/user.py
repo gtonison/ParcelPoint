@@ -1,30 +1,30 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 from app.models.enums import UserRole
 
 
-def _norm_email(v: str) -> str:
-    return v.strip().lower()
+def normalize_email(value: str) -> str:
+    return value.strip().lower()
+
+
+Email = Annotated[EmailStr, AfterValidator(normalize_email)]
 
 
 class RegisterRequest(BaseModel):
-
     model_config = ConfigDict(extra="forbid")
-    email: EmailStr
+
+    email: Email
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=1, max_length=120)
     phone: str | None = Field(default=None, max_length=30)
 
-    _email = field_validator("email")(_norm_email)
-
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: Email
     password: str
-
-    _email = field_validator("email")(_norm_email)
 
 
 class TokenResponse(BaseModel):
@@ -34,6 +34,7 @@ class TokenResponse(BaseModel):
 
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     id: int
     email: EmailStr
     full_name: str
@@ -43,19 +44,14 @@ class UserOut(BaseModel):
     created_at: datetime
 
 
-class RiderCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
-    full_name: str = Field(min_length=1, max_length=120)
-    phone: str | None = Field(default=None, max_length=30)
-
-    _email = field_validator("email")(_norm_email)
+class RiderCreate(RegisterRequest):
+    pass
 
 
 class RiderUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
     phone: str | None = Field(default=None, max_length=30)
-    is_active: bool | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
+    is_active: bool | None = None

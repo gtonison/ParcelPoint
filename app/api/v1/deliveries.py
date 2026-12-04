@@ -5,8 +5,14 @@ from app.api.deps import get_current_user, require_customer
 from app.db.session import get_db
 from app.models import DeliveryStatus, User
 from app.schemas.delivery import (
-    CancelRequest, DeliveryBooked, DeliveryCreate, DeliveryOut, Page, QuoteRequest,
-    QuoteResponse, TrackingOut,
+    CancelRequest,
+    DeliveryBooked,
+    DeliveryCreate,
+    DeliveryOut,
+    Page,
+    QuoteRequest,
+    QuoteResponse,
+    TrackingOut,
 )
 from app.services import delivery_service as svc
 from app.services import pricing
@@ -20,10 +26,15 @@ def quote(data: QuoteRequest, user: User = Depends(require_customer)):
 
 
 @router.post("", response_model=DeliveryBooked, status_code=201)
-def book(data: DeliveryCreate, db: Session = Depends(get_db), user: User = Depends(require_customer)):
-    """Book a delivery. The 4-digit `delivery_code` is shown ONLY in this response."""
+def book(
+    data: DeliveryCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_customer),
+):
+    
     delivery, code = svc.book_delivery(db, user, data)
-    return DeliveryBooked(**DeliveryOut.model_validate(delivery).model_dump(), delivery_code=code)
+    details = DeliveryOut.model_validate(delivery).model_dump()
+    return DeliveryBooked(**details, delivery_code=code)
 
 
 @router.get("", response_model=Page[DeliveryOut])
@@ -34,23 +45,46 @@ def list_my_deliveries(
     db: Session = Depends(get_db),
     user: User = Depends(require_customer),
 ):
-    items, total = svc.list_deliveries(db, customer_id=user.id, status=status, page=page, page_size=page_size)
+    items, total = svc.list_deliveries(
+        db,
+        customer_id=user.id,
+        status=status,
+        page=page,
+        page_size=page_size,
+    )
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/{delivery_id}", response_model=DeliveryOut)
-def get_delivery(delivery_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def get_delivery(
+    delivery_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     return svc.get_delivery_for_user(db, delivery_id, user)
 
 
 @router.get("/{delivery_id}/tracking", response_model=TrackingOut)
-def tracking(delivery_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    d = svc.get_delivery_for_user(db, delivery_id, user)
-    return TrackingOut(tracking_ref=d.tracking_ref, status=d.status, events=d.events)
-
+def tracking(
+    delivery_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    delivery = svc.get_delivery_for_user(db, delivery_id, user)
+    return TrackingOut(
+        tracking_ref=delivery.tracking_ref,
+        status=delivery.status,
+        events=delivery.events,
+    )
+    
 
 @router.post("/{delivery_id}/cancel", response_model=DeliveryOut)
-def cancel(delivery_id: int, data: CancelRequest | None = None, db: Session = Depends(get_db),
-           user: User = Depends(require_customer)):
-    d = svc.get_delivery_for_user(db, delivery_id, user)
-    return svc.cancel_delivery(db, d, user, data.note if data else None)
+def cancel(
+    delivery_id: int,
+    data: CancelRequest | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_customer),
+):
+    delivery = svc.get_delivery_for_user(db, delivery_id, user)
+    note = data.note if data else None
+    return svc.cancel_delivery(db, delivery, user, note)

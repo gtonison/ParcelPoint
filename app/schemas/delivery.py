@@ -37,8 +37,6 @@ class DeliveryCreate(QuoteRequest):
 
 
 class DeliveryOut(BaseModel):
-    """Standard delivery view. Never includes the delivery code or its hash."""
-
     model_config = ConfigDict(from_attributes=True)
     id: int
     tracking_ref: str
@@ -63,7 +61,6 @@ class DeliveryOut(BaseModel):
 
 
 class DeliveryBooked(DeliveryOut):
-    """Returned once, at booking time, so the customer can share the code."""
 
     delivery_code: str
 

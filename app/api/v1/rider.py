@@ -18,24 +18,43 @@ def my_assigned(
     db: Session = Depends(get_db),
     rider: User = Depends(require_rider),
 ):
-    items, total = svc.list_deliveries(db, rider_id=rider.id, status=status, page=page, page_size=page_size)
+    items, total = svc.list_deliveries(
+        db,
+        rider_id=rider.id,
+        status=status,
+        page=page,
+        page_size=page_size,
+    )
     return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/deliveries/{delivery_id}", response_model=DeliveryOut)
-def detail(delivery_id: int, db: Session = Depends(get_db), rider: User = Depends(require_rider)):
+def detail(
+    delivery_id: int,
+    db: Session = Depends(get_db),
+    rider: User = Depends(require_rider),
+):
     return svc.get_delivery_for_user(db, delivery_id, rider)
 
 
 @router.patch("/deliveries/{delivery_id}/status", response_model=DeliveryOut)
-def update_status(delivery_id: int, data: RiderStatusUpdate, db: Session = Depends(get_db),
-                  rider: User = Depends(require_rider)):
-    d = svc.get_delivery_for_user(db, delivery_id, rider)
-    return svc.rider_update_status(db, d, rider, DeliveryStatus(data.status), data.note)
+def update_status(
+    delivery_id: int,
+    data: RiderStatusUpdate,
+    db: Session = Depends(get_db),
+    rider: User = Depends(require_rider),
+):
+    delivery = svc.get_delivery_for_user(db, delivery_id, rider)
+    new_status = DeliveryStatus(data.status)
+    return svc.rider_update_status(db, delivery, rider, new_status, data.note)
 
 
 @router.post("/deliveries/{delivery_id}/verify-code", response_model=DeliveryOut)
-def verify_code(delivery_id: int, data: VerifyCodeRequest, db: Session = Depends(get_db),
-                rider: User = Depends(require_rider)):
-    d = svc.get_delivery_for_user(db, delivery_id, rider)
-    return svc.verify_code_and_complete(db, d, rider, data.code)
+def verify_code(
+    delivery_id: int,
+    data: VerifyCodeRequest,
+    db: Session = Depends(get_db),
+    rider: User = Depends(require_rider),
+):
+    delivery = svc.get_delivery_for_user(db, delivery_id, rider)
+    return svc.verify_code_and_complete(db, delivery, rider, data.code)
