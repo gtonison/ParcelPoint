@@ -15,3 +15,12 @@ class DeliveryStatus(str, Enum):
     delivered = "delivered"
     cancelled = "cancelled"
     failed = "failed"
+
+
+class PaymentStatus(str, Enum):
+    pending = "pending"
+    successful = "successful"
+    failed = "failed"
+    abandoned = "abandoned"
+    refunded = "refunded"
+    partially_refunded = "partially_refunded"

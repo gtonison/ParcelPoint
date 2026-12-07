@@ -47,6 +47,13 @@ class UserOut(BaseModel):
 class RiderCreate(RegisterRequest):
     pass
 
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+class ResendVerificationRequest(BaseModel):
+    email: Email
+
 
 class RiderUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")

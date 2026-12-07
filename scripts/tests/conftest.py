@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.main import app
-from app.models import UserRole
+from app.models import Payment, PaymentStatus, UserRole
 from app.services import auth_service
 
 
@@ -185,11 +185,27 @@ def booked(client, customer):
 def in_transit(client, admin, rider, booked):
     delivery, code = booked
 
-    client.post(
+    with SessionLocal() as db:
+        payment = Payment(
+            delivery_id=delivery["id"],
+            customer_id=delivery["customer_id"],
+            reference=f"TEST-{delivery['id']}",
+            amount_kobo=round(delivery["price_ngn"] * 100),
+            currency="NGN",
+            status=PaymentStatus.successful,
+            gateway="paystack",
+        )
+
+        db.add(payment)
+        db.commit()
+
+    response = client.post(
         f"{API}/admin/deliveries/{delivery['id']}/assign",
         headers=admin,
         json={"rider_id": rider["id"]},
     )
+
+    assert response.status_code == 200, response.text
 
     for status in ("picked_up", "in_transit"):
         response = client.patch(

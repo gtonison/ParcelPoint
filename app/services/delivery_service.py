@@ -9,6 +9,8 @@ from app.models import (
     Delivery,
     DeliveryStatus,
     DeliveryTrackingEvent,
+    Payment,
+    PaymentStatus,
     User,
     UserRole,
 )
@@ -19,6 +21,7 @@ from app.services.errors import AppError
 
 S = DeliveryStatus
 
+
 ALLOWED_TRANSITIONS: dict[DeliveryStatus, set[DeliveryStatus]] = {
     S.pending: {S.assigned, S.cancelled},
     S.assigned: {S.picked_up, S.cancelled},
@@ -28,6 +31,24 @@ ALLOWED_TRANSITIONS: dict[DeliveryStatus, set[DeliveryStatus]] = {
     S.cancelled: set(),
     S.failed: set(),
 }
+
+
+def _require_successful_payment(
+    db: Session,
+    delivery: Delivery,
+) -> None:
+    payment = db.scalar(
+        select(Payment.id).where(
+            Payment.delivery_id == delivery.id,
+            Payment.status == PaymentStatus.successful,
+        )
+    )
+
+    if payment is None:
+        raise AppError(
+            409,
+            "Delivery must be paid for before processing",
+        )
 
 
 def _new_tracking_ref(db: Session) -> str:
@@ -55,7 +76,6 @@ def _record(
     user: User,
     note: str | None,
 ):
-
     old = delivery.status
 
     if new not in ALLOWED_TRANSITIONS[old]:
@@ -212,6 +232,8 @@ def assign_rider(
     admin: User,
 ) -> Delivery:
 
+    _require_successful_payment(db, delivery)
+
     rider = db.get(User, rider_id)
 
     if not rider or rider.role != UserRole.rider:
@@ -242,6 +264,8 @@ def rider_update_status(
     note: str | None,
 ) -> Delivery:
 
+    _require_successful_payment(db, delivery)
+
     if new == S.failed and not note:
         raise AppError(
             422,
@@ -260,6 +284,8 @@ def verify_code_and_complete(
     rider: User,
     code: str,
 ) -> Delivery:
+
+    _require_successful_payment(db, delivery)
 
     if delivery.status != S.in_transit:
         raise AppError(
